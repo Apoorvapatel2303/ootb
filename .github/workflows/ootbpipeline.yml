@@ -1,0 +1,39 @@
+name: Export and Deploy Update Set
+
+on:
+  workflow_dispatch:
+    inputs:
+      update_set_sys_id: b011c1f083ffe6100e4bfcb6feaad374
+        description: 'Sys ID of the update set to export'
+        required: true
+
+jobs:
+  deploy-update-set:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Export Update Set from Dev
+        run: |
+          curl -u "${{ secrets.SN_DEV_USERNAME }}:${{ secrets.SN_DEV_PASSWORD }}" \
+            -o update_set.xml \
+            "https://${{ secrets.SN_DEV_INSTANCE }}.service-now.com/sys_update_set.do?sys_id=${{ github.event.inputs.update_set_sys_id }}&XML"
+
+      - name: Commit Update Set to GitHub
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "actions@github.com"
+          mkdir -p update_sets
+          mv update_set.xml update_sets/update_set_${{ github.event.inputs.update_set_sys_id }}.xml
+          git add update_sets/
+          git commit -m "Exported update set ${{ github.event.inputs.update_set_sys_id }}"
+          git push
+
+      - name: Deploy Update Set to Test
+        run: |
+          curl -u "${{ secrets.SN_TEST_USERNAME }}:${{ secrets.SN_TEST_PASSWORD }}" \
+            -X POST \
+            -H "Content-Type: application/xml" \
+            --data-binary @update_sets/update_set_${{ github.event.inputs.update_set_sys_id }}.xml \
+            "https://${{ secrets.SN_TEST_INSTANCE }}.service-now.com/sys_update_set.do?import"
