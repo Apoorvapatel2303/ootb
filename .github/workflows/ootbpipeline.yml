@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
     inputs:
       update_set_sys_id: b011c1f083ffe6100e4bfcb6feaad374
-        description: 'Sys ID of the update set to export'
         required: true
 
 jobs:
